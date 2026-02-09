@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PILLKU - Pemantauan Medis Terfokus</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Lexend', sans-serif;
+            background-color: #f8fafc;
+            touch-action: manipulation;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Prevent scrolling when on login screen */
+        body.is-login {
+            overflow: hidden;
+        }
+
+        .date-scroll::-webkit-scrollbar { display: none; }
+        .date-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .page { display: none; }
+        .page.active { display: block; }
+
+        .date-item.active {
+            background-color: #2563eb;
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .login-bg {
+            background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+        }
+
+        /* Fixed Login Screen Overlay */
+        #page-login {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10000;
+            overflow-y: auto;
+        }
+
+        .patient-card.active {
+            border-color: #3b82f6;
+            background-color: #3b82f6;
+            color: white;
+            box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.3);
+        }
+
+        .status-pill {
+            font-size: 9px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 99px;
+            text-transform: uppercase;
+        }
+
+        .med-card.taken {
+            opacity: 0.6;
+            background-color: #f0fdf4;
+            border-color: #bbf7d0;
+        }
+
+        .check-btn.taken {
+            background-color: #22c55e !important;
+            color: white !important;
+            border-color: #22c55e !important;
+        }
+
+        /* Container for the app content */
+        #main-app-container {
+            display: none; /* Hidden until login */
+            max-width: 448px; /* max-w-md */
+            margin: 0 auto;
+            background: white;
+            min-height: 100vh;
+            box-shadow: 0 0 50px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="is-login">
+
+    <!-- HALAMAN LOGIN UTAMA (FIXED OVERLAY) -->
+    <div id="page-login" class="page active login-bg flex flex-col justify-center p-8">
+        <div class="my-auto max-w-sm mx-auto w-full">
+            <div class="text-center mb-10">
+                <div class="inline-block bg-white p-4 rounded-3xl shadow-2xl mb-4">
+                    <i class="fas fa-pills text-5xl text-blue-600"></i>
+                </div>
+                <h1 class="text-4xl font-black text-white tracking-tight">PILLKU</h1>
+                <p class="text-blue-100 italic tracking-wider uppercase text-[10px] font-bold">Manajemen Hipertensi & Diabetes</p>
+            </div>
+
+            <div id="login-selection" class="space-y-4">
+                <button onclick="showLoginForm('pasien')" class="w-full bg-yellow-400 hover:bg-yellow-500 text-blue-900 p-6 rounded-3xl shadow-xl flex items-center justify-between group transition-all">
+                    <div class="flex items-center gap-4">
+                        <i class="fas fa-user-circle text-3xl"></i>
+                        <span class="text-2xl font-bold">Portal Pasien</span>
+                    </div>
+                    <i class="fas fa-arrow-right group-hover:translate-x-2 transition-transform"></i>
+                </button>
+
+                <button onclick="showLoginForm('medis')" class="w-full bg-blue-500/30 border-2 border-blue-400/50 text-white p-5 rounded-3xl flex items-center justify-center gap-3 hover:bg-blue-500/50 transition-all text-sm font-bold uppercase">
+                    <i class="fas fa-user-md text-xl"></i> Akses Tenaga Medis
+                </button>
+            </div>
+
+            <!-- Form Input Login -->
+            <div id="login-form-container" class="hidden animate-fade-in">
+                <div class="bg-white rounded-[40px] p-8 shadow-2xl">
+                    <div class="flex items-center gap-3 mb-6">
+                        <button onclick="backToSelection()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-arrow-left"></i></button>
+                        <h2 id="login-title" class="text-xl font-bold text-gray-800">Masuk Pasien</h2>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label id="id-label" class="text-[10px] font-bold text-gray-400 uppercase ml-2">Nomor Rekam Medis</label>
+                            <input type="text" id="login-id" placeholder="Masukkan ID..." class="w-full bg-gray-50 border-none rounded-2xl py-4 px-5 mt-1 focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-400 uppercase ml-2">Password Pribadi</label>
+                            <input type="password" id="login-pass" placeholder="••••••••" class="w-full bg-gray-50 border-none rounded-2xl py-4 px-5 mt-1 focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                        </div>
+                        <button onclick="processLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg mt-4 transition-all uppercase tracking-widest text-sm">
+                            Masuk
+                        </button>
+                        <p id="login-error" class="text-center text-red-500 text-[10px] font-bold mt-2 opacity-0">ID atau Password Salah!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP CONTAINER (WRAPPER) -->
+    <div id="main-app-container">
+        
+        <!-- HALAMAN PASIEN (JADWAL) -->
+        <div id="page-pasien" class="page pb-24">
+            <header class="bg-blue-600 text-white p-6 rounded-b-[40px] shadow-lg">
+                <div class="flex justify-between items-center mb-6">
+                    <h1 class="text-3xl font-bold">PILLKU</h1>
+                    <button onclick="logout()" class="text-blue-100 text-sm font-bold flex items-center gap-2">
+                        Keluar <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+                <div class="flex gap-3 overflow-x-auto date-scroll pb-2 mt-4" id="calendar-container"></div>
+            </header>
+
+            <main class="p-6">
+                <div class="flex justify-between items-end mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">Jadwal Obat</h2>
+                    <span id="selected-date-text" class="text-[10px] font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full uppercase italic">Memuat...</span>
+                </div>
+                <div id="medicine-list" class="space-y-4"></div>
+            </main>
+        </div>
+
+        <!-- HALAMAN STOK (PASIEN) -->
+        <div id="page-stok" class="page pb-24 p-6 bg-gray-50 min-h-screen">
+            <h1 class="text-3xl font-bold mb-2 text-gray-800">Persediaan</h1>
+            <p class="text-sm text-gray-500 mb-6">Kelola stok obat Anda agar tidak terputus.</p>
+            <div id="inventory-list" class="space-y-4"></div>
+        </div>
+
+        <!-- HALAMAN ANALISIS (PASIEN) -->
+        <div id="page-riwayat" class="page pb-24 p-6">
+            <h1 class="text-3xl font-bold mb-6 text-gray-800">Analisis Kesehatan</h1>
+            <div class="bg-gradient-to-br from-blue-600 to-indigo-700 p-6 rounded-[35px] text-white shadow-xl mb-6">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-bold opacity-70 uppercase">Kepatuhan 7 Hari</p>
+                        <p class="text-5xl font-black mt-1">85%</p>
+                    </div>
+                    <div class="bg-white/20 p-3 rounded-2xl"><i class="fas fa-medal text-2xl text-yellow-300"></i></div>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm">
+                <h3 class="text-xs font-bold text-gray-400 uppercase mb-4 tracking-widest">Grafik Mingguan</h3>
+                <div class="h-[150px]"><canvas id="patientTrendChart"></canvas></div>
+            </div>
+        </div>
+
+        <!-- DASHBOARD MEDIS -->
+        <div id="page-medis" class="page pb-10 bg-slate-50 min-h-screen">
+            <header class="bg-slate-900 text-white p-6 rounded-b-[40px] shadow-lg">
+                <div class="flex justify-between items-center mb-6">
+                    <h1 class="text-xl font-bold text-blue-400 flex items-center gap-2">
+                        <i class="fas fa-user-md"></i> Panel Monitoring
+                    </h1>
+                    <button onclick="logout()" class="bg-slate-800 px-3 py-1 rounded-lg text-xs font-bold text-red-400">KELUAR</button>
+                </div>
+                
+                <div class="relative mb-6">
+                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+                    <input type="text" id="patientSearchInput" onkeyup="handlePatientSearch()" placeholder="Cari Nama atau NRM Pasien..." 
+                        class="w-full bg-slate-800 border-none rounded-2xl py-3 pl-11 pr-4 text-sm text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all placeholder:text-slate-500">
+                </div>
+                
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-3">Pasien Aktif</p>
+                <div id="patientListContainer" class="flex gap-3 overflow-x-auto pb-4 date-scroll"></div>
+            </header>
+
+            <main class="p-6 space-y-6">
+                <div class="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm relative overflow-hidden">
+                    <div class="flex items-center gap-4">
+                        <div id="medis-patient-avatar" class="w-14 h-14 bg-blue-600 text-white rounded-2xl flex items-center justify-center font-bold text-xl">B</div>
+                        <div class="flex-1">
+                            <p id="medis-patient-name" class="font-bold text-lg text-slate-800">Memuat...</p>
+                            <p id="medis-patient-diag" class="text-[10px] text-red-600 font-bold uppercase tracking-tight">Diagnosa: -</p>
+                            <div class="mt-1">
+                                <span id="medis-patient-rm" class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-mono font-bold">NRM: -</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <section>
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest">Monitoring Stok Obat</h3>
+                        <i class="fas fa-box-open text-slate-300"></i>
+                    </div>
+                    <div id="medis-stok-container" class="space-y-2"></div>
+                </section>
+
+                <section>
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest">Kepatuhan Hari Ini</h3>
+                        <span class="text-[10px] text-blue-600 font-bold">REAL-TIME</span>
+                    </div>
+                    <div id="medis-compliance-log" class="space-y-3"></div>
+                </section>
+
+                <section class="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase mb-4">Tren Kepatuhan 7 Hari</h3>
+                    <div class="h-[150px]">
+                        <canvas id="medisTrendChart"></canvas>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- NAVIGASI BAWAH (Pasien) -->
+        <nav id="bottom-nav" class="fixed bottom-0 max-w-md w-full bg-white border-t border-gray-100 flex justify-around p-3 z-50 hidden rounded-t-3xl shadow-[0_-10px_20px_rgba(0,0,0,0.05)]">
+            <button onclick="switchPage('page-pasien')" class="flex flex-col items-center text-blue-600 p-2 nav-btn" data-page="page-pasien">
+                <i class="fas fa-calendar-check text-2xl"></i><span class="text-[10px] font-bold mt-1 uppercase">Jadwal</span>
+            </button>
+            <button onclick="switchPage('page-stok')" class="flex flex-col items-center text-gray-400 p-2 nav-btn" data-page="page-stok">
+                <i class="fas fa-box-open text-2xl"></i><span class="text-[10px] font-bold mt-1 uppercase">Stok</span>
+            </button>
+            <button onclick="switchPage('page-riwayat')" class="flex flex-col items-center text-gray-400 p-2 nav-btn" data-page="page-riwayat">
+                <i class="fas fa-chart-bar text-2xl"></i><span class="text-[10px] font-bold mt-1 uppercase">Analisis</span>
+            </button>
+        </nav>
+    </div>
+
+    <div id="toast" class="fixed bottom-28 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-8 py-3 rounded-full opacity-0 pointer-events-none transition-all duration-300 z-[100] shadow-xl text-sm font-semibold text-center"></div>
+
+    <script>
+        const PATIENTS_DATA = [
+            {
+                nrm: "000124", password: "123", name: "Budi Sutrisno", 
+                diag: "Hipertensi Derajat II", adherence: 85,
+                chartData: [90, 85, 95, 100, 80, 75, 85],
+                inventory: [
+                    { id: 1, name: 'Amlodipine 5mg', current: 4, daily: 1, unit: 'tab' },
+                    { id: 2, name: 'Metformin 500mg', current: 15, daily: 2, unit: 'tab' }
+                ],
+                todayLog: [
+                    { id: 101, name: 'Amlodipine 5mg', time: '08:00', status: 'taken', actual: '08:05' },
+                    { id: 102, name: 'Metformin 500mg', time: '12:30', status: 'missed', actual: '-' },
+                    { id: 103, name: 'Metformin 500mg', time: '20:00', status: 'pending', actual: '-' }
+                ]
+            },
+            {
+                nrm: "000125", password: "abc", name: "Siti Aminah", 
+                diag: "Diabetes Melitus Tipe 2", adherence: 42,
+                chartData: [40, 30, 50, 20, 45, 30, 42],
+                inventory: [
+                    { id: 3, name: 'Glibenclamide 5mg', current: 2, daily: 1, unit: 'tab' },
+                    { id: 4, name: 'Metformin 500mg', current: 28, daily: 3, unit: 'tab' }
+                ],
+                todayLog: [
+                    { id: 201, name: 'Glibenclamide', time: '06:00', status: 'taken', actual: '06:15' },
+                    { id: 202, name: 'Metformin', time: '12:00', status: 'missed', actual: '-' }
+                ]
+            }
+        ];
+
+        const STAFF_DATA = { nip: "19900101", pass: "admin" };
+
+        let currentRole = null;
+        let takenMedications = {}; 
+        let activePatientIndex = 0;
+        let trendChart;
+        let medisChart;
+        let currentSelectedDay = 8; // Inisialisasi tanggal default
+
+        // --- LOGIKA LOGIN ---
+        function showLoginForm(role) {
+            currentRole = role;
+            document.getElementById('login-selection').classList.add('hidden');
+            document.getElementById('login-form-container').classList.remove('hidden');
+            
+            const title = document.getElementById('login-title');
+            const label = document.getElementById('id-label');
+            const input = document.getElementById('login-id');
+            
+            if(role === 'pasien') {
+                title.innerText = "Masuk Pasien";
+                label.innerText = "Nomor Rekam Medis (NRM)";
+                input.placeholder = "Contoh: 000124";
+            } else {
+                title.innerText = "Masuk Tenaga Medis";
+                label.innerText = "Nomor Induk Pegawai (NIP)";
+                input.placeholder = "Contoh: 19900101";
+            }
+        }
+
+        function backToSelection() {
+            document.getElementById('login-selection').classList.remove('hidden');
+            document.getElementById('login-form-container').classList.add('hidden');
+            document.getElementById('login-error').style.opacity = '0';
+        }
+
+        function processLogin() {
+            const id = document.getElementById('login-id').value;
+            const pass = document.getElementById('login-pass').value;
+
+            if(currentRole === 'pasien') {
+                const patient = PATIENTS_DATA.find(p => p.nrm === id && p.password === pass);
+                if(patient) completeLogin('pasien');
+                else showLoginError();
+            } else {
+                if(id === STAFF_DATA.nip && pass === STAFF_DATA.pass) completeLogin('medis');
+                else showLoginError();
+            }
+        }
+
+        function showLoginError() {
+            const errorMsg = document.getElementById('login-error');
+            errorMsg.style.opacity = '1';
+            setTimeout(() => errorMsg.style.opacity = '0', 3000);
+        }
+
+        function completeLogin(role) {
+            document.body.classList.remove('is-login');
+            document.getElementById('page-login').style.display = 'none';
+            document.getElementById('main-app-container').style.display = 'block';
+
+            if(role === 'pasien') {
+                document.getElementById('bottom-nav').classList.remove('hidden');
+                initCalendar();
+                switchPage('page-pasien');
+            } else {
+                document.getElementById('bottom-nav').classList.add('hidden');
+                renderPatientList();
+                switchPage('page-medis');
+            }
+            window.scrollTo(0,0);
+        }
+
+        function logout() { location.reload(); }
+
+        // --- MONITORING MEDIS ---
+        function handlePatientSearch() {
+            const query = document.getElementById('patientSearchInput').value.toLowerCase();
+            const filteredData = PATIENTS_DATA.filter(p => 
+                p.name.toLowerCase().includes(query) || p.nrm.includes(query)
+            );
+            renderPatientList(filteredData);
+        }
+
+        function renderPatientList(data = PATIENTS_DATA) {
+            const container = document.getElementById('patientListContainer');
+            container.innerHTML = "";
+            data.forEach((p, index) => {
+                const originalIndex = PATIENTS_DATA.findIndex(orig => orig.nrm === p.nrm);
+                container.innerHTML += `
+                    <div onclick="selectPatient(${originalIndex})" class="patient-card min-w-[140px] bg-slate-800 p-4 rounded-3xl border-2 border-transparent cursor-pointer transition-all ${activePatientIndex === originalIndex ? 'active' : ''}">
+                        <p class="font-bold text-xs truncate">${p.name}</p>
+                        <p class="text-[8px] text-blue-300 mt-1 uppercase">${p.diag}</p>
+                    </div>`;
+            });
+            selectPatient(activePatientIndex);
+        }
+
+        function selectPatient(index) {
+            activePatientIndex = index;
+            const p = PATIENTS_DATA[index];
+            if(!p) return;
+
+            document.getElementById('medis-patient-name').innerText = p.name;
+            document.getElementById('medis-patient-diag').innerText = `Diagnosa: ${p.diag}`;
+            document.getElementById('medis-patient-rm').innerText = `NRM: ${p.nrm}`;
+            document.getElementById('medis-patient-avatar').innerText = p.name.charAt(0);
+            
+            renderMedisStok(p);
+            renderMedisCompliance(p);
+            renderMedisChart(p.chartData);
+        }
+
+        function renderMedisStok(patient) {
+            const container = document.getElementById('medis-stok-container');
+            container.innerHTML = '';
+            patient.inventory.forEach(item => {
+                const daysLeft = Math.floor(item.current / item.daily);
+                const isLow = daysLeft <= 3;
+                container.innerHTML += `
+                    <div class="bg-white p-4 rounded-2xl border ${isLow ? 'border-red-200 bg-red-50' : 'border-gray-100'} flex justify-between items-center shadow-sm">
+                        <div>
+                            <p class="text-xs font-bold text-slate-800">${item.name}</p>
+                            <p class="text-[9px] text-slate-500 font-bold uppercase">Sisa ${item.current} ${item.unit}</p>
+                        </div>
+                        <p class="text-xs font-black ${isLow ? 'text-red-600' : 'text-blue-600'}">${daysLeft} HARI</p>
+                    </div>`;
+            });
+        }
+
+        function renderMedisCompliance(patient) {
+            const container = document.getElementById('medis-compliance-log');
+            container.innerHTML = '';
+            patient.todayLog.forEach(log => {
+                const statusClass = log.status === 'taken' ? 'bg-green-100 text-green-700' : (log.status === 'missed' ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-400');
+                container.innerHTML += `
+                    <div class="p-4 rounded-2xl border border-gray-100 flex justify-between items-center shadow-sm bg-white">
+                        <div class="flex items-center gap-3">
+                            <i class="fas ${log.status === 'taken' ? 'fa-check' : 'fa-clock'} text-slate-400"></i>
+                            <div>
+                                <p class="text-xs font-bold text-slate-800">${log.name}</p>
+                                <p class="text-[9px] text-slate-400">${log.time}</p>
+                            </div>
+                        </div>
+                        <span class="status-pill ${statusClass}">${log.status === 'taken' ? 'DIMINUM' : (log.status === 'missed' ? 'TERLEWAT' : 'BELUM')}</span>
+                    </div>`;
+            });
+        }
+
+        function renderMedisChart(data) {
+            const ctx = document.getElementById('medisTrendChart').getContext('2d');
+            if(medisChart) medisChart.destroy();
+            medisChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['H-6', 'H-5', 'H-4', 'H-3', 'H-2', 'H-1', 'Skrg'],
+                    datasets: [{ data: data, borderColor: '#2563eb', tension: 0.4, fill: true, backgroundColor: 'rgba(37, 99, 235, 0.1)', pointRadius: 0 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { display: false }, x: { grid: { display: false } } } }
+            });
+        }
+
+        // --- FITUR PASIEN ---
+        function initCalendar() {
+            const container = document.getElementById('calendar-container');
+            const days = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
+            const today = 8; // Misalkan hari ini tanggal 8
+            container.innerHTML = "";
+            
+            // Rentang kalender sederhana: 6 sampai 10 Februari
+            for(let i = 6; i <= 10; i++) {
+                const isActive = i === currentSelectedDay;
+                container.innerHTML += `
+                    <div onclick="selectDate(this, ${i})" class="date-item min-w-[60px] h-20 rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-all ${isActive ? 'active' : 'bg-blue-500/50'}">
+                        <span class="text-[9px] font-bold opacity-60 mb-1">${days[i % 7]}</span>
+                        <span class="text-xl font-bold leading-none">${i}</span>
+                    </div>`;
+            }
+            renderMedicineList(currentSelectedDay);
+        }
+
+        function selectDate(el, d) {
+            currentSelectedDay = d;
+            document.querySelectorAll('.date-item').forEach(i => i.classList.remove('active'));
+            el.classList.add('active');
+            renderMedicineList(d);
+        }
+
+        function renderMedicineList(date) {
+            const list = document.getElementById('medicine-list');
+            
+            // Logika daftar obat (Contoh: obat berbeda tiap hari)
+            const meds = [
+                { id: 1001, name: 'Amlodipine 5mg', time: '08:00 AM', color: 'blue' }
+            ];
+            
+            // Tambahkan Metformin jika tanggal genap atau tanggal 9
+            if(date % 2 === 0 || date === 9) {
+                meds.push({ id: 1002, name: 'Metformin 500mg', time: '12:30 PM', color: 'indigo' });
+            }
+            
+            // Tambahkan obat malam khusus tanggal 9
+            if(date === 9) {
+                meds.push({ id: 1003, name: 'Atorvastatin 20mg', time: '09:00 PM', color: 'red' });
+            }
+
+            list.innerHTML = "";
+            meds.forEach(med => {
+                const isTaken = takenMedications[`med-${date}-${med.id}`]; // Key unik berdasarkan tanggal
+                list.innerHTML += `
+                    <div class="med-card bg-white rounded-[30px] p-5 shadow-sm border border-gray-100 flex items-center gap-4 ${isTaken ? 'taken' : ''}">
+                        <div class="flex-1">
+                            <h3 class="font-bold text-gray-800">${med.name}</h3>
+                            <p class="text-xs text-gray-400 font-bold uppercase tracking-widest">${med.time}</p>
+                        </div>
+                        <button onclick="toggleMedicine(${med.id}, '${med.name}', ${date})" class="check-btn w-12 h-12 rounded-2xl border ${isTaken ? 'taken' : 'bg-white text-gray-300'}">
+                            <i class="fas fa-check"></i>
+                        </button>
+                    </div>`;
+            });
+            document.getElementById('selected-date-text').innerText = `${date} Februari 2026`;
+        }
+
+        function toggleMedicine(id, name, date) {
+            const key = `med-${date}-${id}`;
+            takenMedications[key] = !takenMedications[key];
+            renderMedicineList(date);
+            if(takenMedications[key]) showToast(`Berhasil! ${name} diminum.`);
+        }
+
+        function switchPage(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.className = `flex flex-col items-center p-2 nav-btn ${btn.getAttribute('data-page') === id ? 'text-blue-600' : 'text-gray-400'}`);
+            if(id === 'page-stok') renderInventory();
+            if(id === 'page-riwayat') renderPatientTrendChart();
+        }
+
+        function renderInventory() {
+            const container = document.getElementById('inventory-list');
+            const data = PATIENTS_DATA[0].inventory;
+            container.innerHTML = "";
+            data.forEach(item => {
+                container.innerHTML += `
+                    <div class="bg-white p-5 rounded-[30px] shadow-sm border border-gray-100">
+                        <div class="flex justify-between mb-2"><h3 class="font-bold text-gray-800">${item.name}</h3><span class="text-blue-600 font-bold text-xs">${item.current} ${item.unit}</span></div>
+                        <div class="w-full bg-gray-100 h-2 rounded-full"><div class="bg-blue-500 h-full" style="width: ${(item.current/30)*100}%"></div></div>
+                    </div>`;
+            });
+        }
+
+        function renderPatientTrendChart() {
+            const ctx = document.getElementById('patientTrendChart').getContext('2d');
+            if(trendChart) trendChart.destroy();
+            trendChart = new Chart(ctx, { type: 'bar', data: { labels: ['S','S','R','K','J','S','M'], datasets: [{ data: [100, 90, 100, 80, 70, 95, 85], backgroundColor: '#3b82f6', borderRadius: 8 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+        }
+
+        function showToast(m) {
+            const t = document.getElementById('toast');
+            t.innerText = m; t.style.opacity = '1';
+            setTimeout(() => t.style.opacity = '0', 2500);
+        }
+    </script>
+</body>
+</html>
